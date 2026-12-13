@@ -1,4 +1,8 @@
 package com.lifequest.android
 
-class LifeQuestApplication {
+import android.app.Application
+import dagger.hilt.android.HiltAndroidApp
+
+@HiltAndroidApp
+class LifeQuestApplication : Application(){
 }

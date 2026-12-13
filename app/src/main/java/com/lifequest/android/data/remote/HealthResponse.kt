@@ -1,4 +1,6 @@
 package com.lifequest.android.data.remote
 
-class HealthResponse {
-}
+data class HealthResponse(
+    val status: String,
+    val application: String
+)
