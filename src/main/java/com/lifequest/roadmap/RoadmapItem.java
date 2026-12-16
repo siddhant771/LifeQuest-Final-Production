@@ -1,0 +1,49 @@
+
+package com.lifequest.roadmap;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "roadmap_items")
+public class RoadmapItem {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "roadmap_id", nullable = false)
+    private Roadmap roadmap;
+
+    @Column(name = "day_number", nullable = false)
+    private Integer dayNumber;
+
+    @Column(nullable = false)
+    private String title;
+
+    @Column(nullable = false)
+    private String description;
+
+    @Column(nullable = false)
+    private boolean completed = false;
+
+    protected RoadmapItem() {}
+
+    public RoadmapItem(
+            Roadmap roadmap,
+            Integer dayNumber,
+            String title,
+            String description
+    ) {
+        this.roadmap = roadmap;
+        this.dayNumber = dayNumber;
+        this.title = title;
+        this.description = description;
+    }
+
+    public Long getId() { return id; }
+    public Integer getDayNumber() { return dayNumber; }
+    public String getTitle() { return title; }
+    public String getDescription() { return description; }
+    public boolean isCompleted() { return completed; }
+}

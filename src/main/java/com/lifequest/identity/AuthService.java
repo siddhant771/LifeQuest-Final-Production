@@ -65,6 +65,7 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
+
         String email = request.email().trim().toLowerCase(Locale.ROOT);
 
         User user = userRepository.findByEmail(email)
@@ -72,9 +73,14 @@ public class AuthService {
                         HttpStatus.UNAUTHORIZED, "Invalid email or password"
                 ));
 
-        if (!passwordEncoder.matches(
-                request.password(), user.getPasswordHash()
-        )) {
+        boolean passwordMatches = passwordEncoder.matches(
+                request.password(),
+                user.getPasswordHash()
+        );
+
+        System.out.println("Password matches: " + passwordMatches);
+
+        if (!passwordMatches) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "Invalid email or password"
             );
@@ -82,7 +88,6 @@ public class AuthService {
 
         return createResponse(user);
     }
-
     private AuthResponse createResponse(User user) {
         return new AuthResponse(
                 user.getId(),
