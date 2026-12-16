@@ -59,4 +59,9 @@ object NetworkModule {
     @Singleton
     fun provideHealthApi(retrofit: Retrofit): HealthApi =
         retrofit.create(HealthApi::class.java)
+    @Provides
+    @Singleton
+    fun provideGoalApi(retrofit: Retrofit): GoalApi {
+        return retrofit.create(GoalApi::class.java)
+    }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.lifequest.android.presentation.screens.auth.AuthScreen
+import com.lifequest.android.presentation.screens.goal.GoalScreen
 import com.lifequest.android.ui.theme.LifeQuestAndroidTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -22,7 +23,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             LifeQuestAndroidTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    AuthScreen()
+                    GoalScreen()
                 }
             }
         }
