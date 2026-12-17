@@ -1,0 +1,13 @@
+<component name="libraryTable">
+  <library name="Gradle: androidx.lifecycle:lifecycle-runtime-android:2.11.1@aar" external-system-id="GRADLE">
+    <CLASSES>
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/3fc8a7eac639e318974a37086e303dfd/transformed/lifecycle-runtime/AndroidManifest.xml" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/3fc8a7eac639e318974a37086e303dfd/transformed/lifecycle-runtime/res" />
+      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/3fc8a7eac639e318974a37086e303dfd/transformed/lifecycle-runtime/jars/classes.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES>
+      <root url="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/androidx.lifecycle/lifecycle-runtime-android/2.11.1/715d6294607988d35327525de6a71009ab4b2df6/lifecycle-runtime-android-2.11.1-sources.jar!/" />
+    </SOURCES>
+  </library>
+</component>

@@ -1,0 +1,14 @@
+<component name="libraryTable">
+  <library name="Gradle: com.google.dagger:hilt-core:2.61" type="java-imported" external-system-id="GRADLE">
+    <properties groupId="com.google.dagger" artifactId="hilt-core" version="2.61" baseVersion="2.61" />
+    <CLASSES>
+      <root url="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.dagger/hilt-core/2.61/b930be6a315117b124211c7d25558071c9ad584e/hilt-core-2.61.jar!/" />
+    </CLASSES>
+    <JAVADOC>
+      <root url="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.dagger/hilt-core/2.61/93ef2b95bf5eadbd52620af6cd5ab0ebc820bd12/hilt-core-2.61-javadoc.jar!/" />
+    </JAVADOC>
+    <SOURCES>
+      <root url="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.dagger/hilt-core/2.61/3928369695a04411a253850f49e4ca552cd1034c/hilt-core-2.61-sources.jar!/" />
+    </SOURCES>
+  </library>
+</component>

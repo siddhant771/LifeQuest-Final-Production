@@ -1,0 +1,14 @@
+<component name="libraryTable">
+  <library name="Gradle: com.google.dagger:dagger:2.61" type="java-imported" external-system-id="GRADLE">
+    <properties groupId="com.google.dagger" artifactId="dagger" version="2.61" baseVersion="2.61" />
+    <CLASSES>
+      <root url="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.dagger/dagger/2.61/ad4de11c041cb6287095279b43ebb2e023929040/dagger-2.61.jar!/" />
+    </CLASSES>
+    <JAVADOC>
+      <root url="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.dagger/dagger/2.61/d66d4ef22c47e0755f10b3d2e8327234c99af76c/dagger-2.61-javadoc.jar!/" />
+    </JAVADOC>
+    <SOURCES>
+      <root url="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.dagger/dagger/2.61/44dc79b26800d6f9cfddcd064c2286e91b01d3a/dagger-2.61-sources.jar!/" />
+    </SOURCES>
+  </library>
+</component>

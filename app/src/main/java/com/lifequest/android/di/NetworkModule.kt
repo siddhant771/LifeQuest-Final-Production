@@ -64,4 +64,9 @@ object NetworkModule {
     fun provideGoalApi(retrofit: Retrofit): GoalApi {
         return retrofit.create(GoalApi::class.java)
     }
+    @Provides
+    @Singleton
+    fun provideMissionApi(retrofit: Retrofit): MissionApi {
+        return retrofit.create(MissionApi::class.java)
+    }
 }

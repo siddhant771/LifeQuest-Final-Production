@@ -1,0 +1,13 @@
+<component name="libraryTable">
+  <library name="Gradle: androidx.navigation:navigation-common:2.5.1@aar" external-system-id="GRADLE">
+    <CLASSES>
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/ac43b4ac9d1e95ab108e7aad3b343c68/transformed/navigation-common-2.5.1/AndroidManifest.xml" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/ac43b4ac9d1e95ab108e7aad3b343c68/transformed/navigation-common-2.5.1/res" />
+      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/ac43b4ac9d1e95ab108e7aad3b343c68/transformed/navigation-common-2.5.1/jars/classes.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES>
+      <root url="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/androidx.navigation/navigation-common/2.5.1/f1d0bca09bca0aefde801761736f097f6710c803/navigation-common-2.5.1-sources.jar!/" />
+    </SOURCES>
+  </library>
+</component>
