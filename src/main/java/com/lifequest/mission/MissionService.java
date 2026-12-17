@@ -1,0 +1,199 @@
+
+package com.lifequest.mission;
+
+import com.lifequest.goal.Goal;
+import com.lifequest.goal.GoalService;
+import com.lifequest.mission.dto.*;
+import com.lifequest.progress.ProgressService;
+import com.lifequest.roadmap.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+public class MissionService {
+
+    private final GoalService goalService;
+    private final RoadmapRepository roadmapRepository;
+    private final RoadmapItemRepository itemRepository;
+    private final MissionSubmissionRepository submissionRepository;
+    private final ProgressService progressService;
+    private final String adminEmail;
+
+    public MissionService(
+            GoalService goalService,
+            RoadmapRepository roadmapRepository,
+            RoadmapItemRepository itemRepository,
+            MissionSubmissionRepository submissionRepository,
+            ProgressService progressService,
+            @Value("${app.admin.email:}") String adminEmail
+    ) {
+        this.goalService = goalService;
+        this.roadmapRepository = roadmapRepository;
+        this.itemRepository = itemRepository;
+        this.submissionRepository = submissionRepository;
+        this.progressService = progressService;
+        this.adminEmail = adminEmail;
+    }
+
+    @Transactional(readOnly = true)
+    public List<MissionResponse> getMissions(Long goalId, String email) {
+        goalService.getOwnedGoal(goalId, email);
+
+        Roadmap roadmap = roadmapRepository.findByGoalId(goalId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Roadmap not found"
+                ));
+
+        return itemRepository
+                .findAllByRoadmapIdOrderByDayNumber(roadmap.getId())
+                .stream()
+                .map(item -> {
+                    MissionSubmission submission =
+                            submissionRepository.findByRoadmapItemId(item.getId())
+                                    .orElse(null);
+
+                    return new MissionResponse(
+                            item.getId(),
+                            item.getDayNumber(),
+                            item.getTitle(),
+                            item.getDescription(),
+                            submission == null ? "NOT_STARTED" : submission.getStatus(),
+                            submission == null ? null : submission.getProofText(),
+                            submission == null ? null : submission.getProofUrl(),
+                            submission == null ? null : submission.getReviewerNote(),
+                            50
+                    );
+                })
+                .toList();
+    }
+
+    @Transactional
+    public MissionResponse submitProof(
+            Long goalId,
+            Long missionId,
+            String email,
+            SubmitProofRequest request
+    ) {
+        goalService.getOwnedGoal(goalId, email);
+
+        Roadmap roadmap = roadmapRepository.findByGoalId(goalId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Roadmap not found"
+                ));
+
+        RoadmapItem item = itemRepository.findById(missionId)
+                .filter(value -> value.getRoadmap().getId().equals(roadmap.getId()))
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Mission not found"
+                ));
+
+        MissionSubmission submission =
+                submissionRepository.findByRoadmapItemId(missionId)
+                        .orElse(null);
+
+        if (submission != null &&
+                !submission.getOwnerEmail().equals(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Not your mission"
+            );
+        }
+
+        if (submission != null &&
+                "APPROVED".equals(submission.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Mission already approved"
+            );
+        }
+
+        if (submission == null) {
+            submission = new MissionSubmission(
+                    missionId,
+                    email,
+                    request.proofText(),
+                    request.proofUrl()
+            );
+        } else {
+            submission.resubmit(
+                    request.proofText(),
+                    request.proofUrl()
+            );
+        }
+
+        submission = submissionRepository.save(submission);
+
+        return toResponse(item, submission);
+    }
+
+    @Transactional
+    public MissionResponse review(
+            Long missionId,
+            String reviewerEmail,
+            ReviewSubmissionRequest request
+    ) {
+        if (adminEmail.isBlank() ||
+                !adminEmail.equalsIgnoreCase(reviewerEmail)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Reviewer access required"
+            );
+        }
+
+        MissionSubmission submission =
+                submissionRepository.findByRoadmapItemId(missionId)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND, "Submission not found"
+                        ));
+
+        if (!"PENDING_REVIEW".equals(submission.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Submission already reviewed"
+            );
+        }
+
+        RoadmapItem item = itemRepository.findById(missionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Mission not found"
+                ));
+
+        String decision = request.decision();
+
+        submission.review(decision, request.reviewerNote());
+
+        if ("APPROVED".equals(decision)) {
+            item.markCompleted();
+
+            progressService.awardXp(
+                    submission.getOwnerEmail(),
+                    submission.getId(),
+                    50
+            );
+        }
+
+        submissionRepository.save(submission);
+        itemRepository.save(item);
+
+        return toResponse(item, submission);
+    }
+
+    private MissionResponse toResponse(
+            RoadmapItem item,
+            MissionSubmission submission
+    ) {
+        return new MissionResponse(
+                item.getId(),
+                item.getDayNumber(),
+                item.getTitle(),
+                item.getDescription(),
+                submission.getStatus(),
+                submission.getProofText(),
+                submission.getProofUrl(),
+                submission.getReviewerNote(),
+                50
+        );
+    }
+}

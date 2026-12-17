@@ -40,6 +40,9 @@ public class RoadmapItem {
         this.title = title;
         this.description = description;
     }
+    public void markCompleted() {
+        this.completed = true;
+    }
 
     public Long getId() { return id; }
     public Integer getDayNumber() { return dayNumber; }
