@@ -1,0 +1,38 @@
+
+services:
+
+  postgres:
+    image: postgres:18
+    container_name: lifequest-postgres
+    environment:
+      POSTGRES_DB: lifequest
+      POSTGRES_USER: lifequest
+      POSTGRES_PASSWORD: lifequest_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - lifequest_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lifequest -d lifequest"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend/lifequest-backend
+    container_name: lifequest-backend
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/lifequest
+      DB_USERNAME: lifequest
+      DB_PASSWORD: lifequest_dev_password
+      JWT_SECRET: ${JWT_SECRET}
+      APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  lifequest_data:
