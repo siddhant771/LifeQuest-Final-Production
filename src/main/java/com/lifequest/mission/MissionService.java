@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Base64;
+import java.util.Set;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -24,6 +26,7 @@ public class MissionService {
     private final RoadmapItemRepository itemRepository;
     private final MissionSubmissionRepository submissionRepository;
     private final ProgressService progressService;
+    private final MissionProofFileRepository fileRepository;
     private final String adminEmail;
 
     public MissionService(
@@ -32,6 +35,7 @@ public class MissionService {
             RoadmapItemRepository itemRepository,
             MissionSubmissionRepository submissionRepository,
             ProgressService progressService,
+            MissionProofFileRepository fileRepository,
             @Value("${app.admin.email:}") String adminEmail
     ) {
         this.goalService = goalService;
@@ -39,11 +43,12 @@ public class MissionService {
         this.itemRepository = itemRepository;
         this.submissionRepository = submissionRepository;
         this.progressService = progressService;
+        this.fileRepository = fileRepository;
         this.adminEmail = adminEmail;
     }
 
     @Transactional(readOnly = true)
-    public List<MissionResponse> getMissions(Long goalId, String email) {
+    public List<MissionResponse> getMissions(Long goalId, String email, Long proofMissionId) {
         goalService.getOwnedGoal(goalId, email);
 
         Roadmap roadmap = roadmapRepository.findByGoalId(goalId)
@@ -53,6 +58,7 @@ public class MissionService {
 
         List<RoadmapItem> items = itemRepository
                 .findAllByRoadmapIdOrderByDayNumber(roadmap.getId());
+        if (proofMissionId != null) items = items.stream().filter(i -> i.getId().equals(proofMissionId)).toList();
         if (items.isEmpty()) return List.of();
 
         Map<Long, MissionSubmission> submissions = submissionRepository
@@ -73,7 +79,13 @@ public class MissionService {
                             submission == null ? null : submission.getProofText(),
                             submission == null ? null : submission.getProofUrl(),
                             submission == null ? null : submission.getReviewerNote(),
-                            item.getXpReward()
+                            item.getXpReward(),
+                            submission == null ? null : submission.getProofFileName(),
+                            submission == null ? null : submission.getProofFileType(),
+                            proofMissionId == null || submission == null ? null : fileRepository
+                                    .findById(submission.getId())
+                                    .map(file -> Base64.getEncoder().encodeToString(file.getContent()))
+                                    .orElse(null)
                     );
                 })
                 .toList();
@@ -121,17 +133,18 @@ public class MissionService {
             submission = new MissionSubmission(
                     missionId,
                     email,
-                    request.proofText(),
+                    request.proofText() == null ? "" : request.proofText().trim(),
                     request.proofUrl()
             );
         } else {
             submission.resubmit(
-                    request.proofText(),
+                    request.proofText() == null ? "" : request.proofText().trim(),
                     request.proofUrl()
             );
         }
 
-        submission = submissionRepository.save(submission);
+        submission = submissionRepository.saveAndFlush(submission);
+        saveFile(submission, request);
 
         return toResponse(item, submission);
     }
@@ -199,7 +212,32 @@ public class MissionService {
                 submission.getProofText(),
                 submission.getProofUrl(),
                 submission.getReviewerNote(),
-                item.getXpReward()
+                item.getXpReward(),
+                submission.getProofFileName(),
+                submission.getProofFileType(),
+                null
         );
+    }
+
+    private void saveFile(MissionSubmission submission, SubmitProofRequest request) {
+        if (request.fileBase64() == null || request.fileBase64().isBlank()) {
+            submission.setFileDetails(null, null);
+            fileRepository.deleteById(submission.getId());
+            return;
+        }
+        if (!Set.of("image/png", "image/jpeg", "image/webp", "application/pdf").contains(request.fileType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a PNG, JPEG, WebP or PDF file");
+        }
+        byte[] content;
+        try {
+            content = Base64.getDecoder().decode(request.fileBase64());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file content");
+        }
+        if (content.length == 0 || content.length > 5 * 1024 * 1024) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File must be between 1 byte and 5 MB");
+        }
+        submission.setFileDetails(request.fileName().trim(), request.fileType());
+        fileRepository.save(new MissionProofFile(submission.getId(), content));
     }
 }

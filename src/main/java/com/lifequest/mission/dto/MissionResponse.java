@@ -1,4 +1,3 @@
-
 package com.lifequest.mission.dto;
 
 public record MissionResponse(
@@ -10,5 +9,8 @@ public record MissionResponse(
         String proofText,
         String proofUrl,
         String reviewerNote,
-        Integer xpReward
+        Integer xpReward,
+        String proofFileName,
+        String proofFileType,
+        String proofFileBase64
 ) {}

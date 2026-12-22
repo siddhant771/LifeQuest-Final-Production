@@ -24,6 +24,12 @@ public class MissionSubmission {
     @Column(name = "proof_url", length = 500)
     private String proofUrl;
 
+    @Column(name = "proof_file_name", length = 255)
+    private String proofFileName;
+
+    @Column(name = "proof_file_type", length = 100)
+    private String proofFileType;
+
     @Column(nullable = false, length = 30)
     private String status;
 
@@ -66,6 +72,14 @@ public class MissionSubmission {
         this.reviewerNote = note;
         this.reviewedAt = LocalDateTime.now();
     }
+
+    public void setFileDetails(String name, String type) {
+        this.proofFileName = name;
+        this.proofFileType = type;
+    }
+
+    public String getProofFileName() { return proofFileName; }
+    public String getProofFileType() { return proofFileType; }
 
     public Long getId() { return id; }
     public Long getRoadmapItemId() { return roadmapItemId; }

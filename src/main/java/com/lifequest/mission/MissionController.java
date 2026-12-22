@@ -29,10 +29,11 @@ public class MissionController {
     @GetMapping("/goals/{goalId}/missions")
     public List<MissionResponse> getMissions(
             @PathVariable Long goalId,
+            @RequestParam(required = false) Long proofMissionId,
             Authentication authentication
     ) {
         return missionService.getMissions(
-                goalId, authentication.getName()
+                goalId, authentication.getName(), proofMissionId
         );
     }
 
