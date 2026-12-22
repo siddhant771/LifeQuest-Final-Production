@@ -78,10 +78,16 @@ class MissionViewModel @Inject constructor(
                     proofUrl
                 )
 
-                load(goalId)
+                val missions = repository.getMissions(goalId)
+                val progress = repository.getProgress()
+
                 _state.value = _state.value.copy(
+                    missions = missions,
+                    totalXp = progress.totalXp,
+                    loading = false,
                     message = "Proof submitted for review"
                 )
+
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     loading = false,
