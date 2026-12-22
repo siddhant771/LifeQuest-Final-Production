@@ -49,16 +49,39 @@ class GoalViewModel @Inject constructor(
 
     fun createGoal(title: String, category: String, description: String, onCreated: () -> Unit) {
         if (_state.value.loading || title.isBlank() || title.length > 150) return
+        _state.update { it.copy(loading = true, message = null) }
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, message = null) }
             try {
                 val goal = repository.createGoal(GoalRequest(title.trim(), category, description.trim()))
-                val goals = try { repository.getMyGoals() } catch (e: CancellationException) { throw e
-                    } catch (e: Exception) { listOf(goal) + _state.value.goals.filter { it.id != goal.id } }
-                _state.update { it.copy(goals = goals, loading = false, message = "Goal created") }
+                _state.update {
+                    it.copy(goals = listOf(goal) + it.goals.filterNot { saved -> saved.id == goal.id })
+                }
                 selectGoal(goal)
                 onCreated()
             } catch (e: CancellationException) { throw e
+            } catch (e: HttpException) {
+                if (e.code() == 409) {
+                    try {
+                        val goals = repository.getMyGoals()
+                        val existing = goals.firstOrNull {
+                            it.title.trim().equals(title.trim(), ignoreCase = true) &&
+                                it.category.trim().equals(category.trim(), ignoreCase = true)
+                        }
+                        _state.update { it.copy(goals = goals) }
+                        if (existing != null) {
+                            selectGoal(existing)
+                            _state.update { it.copy(message = "A matching goal already exists. Opened it.") }
+                            onCreated()
+                            return@launch
+                        }
+                    } catch (cancelled: CancellationException) { throw cancelled
+                    } catch (_: Exception) { /* Keep the original conflict message. */ }
+                }
+                _state.update {
+                    it.copy(loading = false, message = if (e.code() == 409)
+                        "A matching goal may already exist. Refresh your goals."
+                    else "Could not create goal (HTTP " + e.code() + ")")
+                }
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, message = e.message ?: "Could not create goal") }
             }
