@@ -63,30 +63,16 @@ public class RoadmapService {
                 new Roadmap(goal, goal.getTitle().substring(0, Math.min(142, goal.getTitle().length())) + " Roadmap")
         );
 
-        List<String[]> template = getTemplate(
-                goal.getCategory(),
-                assessment.getCurrentLevel()
-        );
+        List<String[]> template = getTemplate(goal.getCategory());
+        int days = assessment.getAvailableDays();
+        String outcome = assessment.getGoalOutcome();
+        String shortOutcome = outcome.substring(0, Math.min(200, outcome.length()));
 
-        int estimatedMinutes = switch (assessment.getCurrentLevel()) {
-            case "ADVANCED" -> 45;
-            case "INTERMEDIATE" -> 60;
-            default -> 90;
-        };
-        int dailyMinutes = assessment.getDailyMinutes();
-        int day = 1;
-        for (String[] step : template) {
-            int sessions = (estimatedMinutes + dailyMinutes - 1) / dailyMinutes;
-            for (int session = 1; session <= sessions; session++) {
-                String title = sessions == 1 ? step[0] : step[0] + " (" + session + "/" + sessions + ")";
-                String guidance = switch (assessment.getCurrentLevel()) {
-                    case "ADVANCED" -> "Focus on independent practice and edge cases.";
-                    case "INTERMEDIATE" -> "Apply the concepts in a small exercise.";
-                    default -> "Start with examples and practice the basics.";
-                };
-                String description = step[1] + " Work for up to " + dailyMinutes + " minutes. " + guidance;
-                itemRepository.save(new RoadmapItem(roadmap, day++, title, description, missionXp));
-            }
+        for (int day = 1; day <= days; day++) {
+            int topic = (int) (((long) (day - 1) * template.size()) / days);
+            String[] step = template.get(topic);
+            String description = step[1] + " Goal: " + shortOutcome;
+            itemRepository.save(new RoadmapItem(roadmap, day, step[0], description, missionXp));
         }
 
         return getRoadmap(goalId, email);
@@ -116,10 +102,7 @@ public class RoadmapService {
         );
     }
 
-    private List<String[]> getTemplate(
-            String category,
-            String level
-    ) {
+    private List<String[]> getTemplate(String category) {
         if ("DSA".equalsIgnoreCase(category)) {
             return List.of(
                     new String[]{"Arrays", "Learn array basics and solve 3 problems."},

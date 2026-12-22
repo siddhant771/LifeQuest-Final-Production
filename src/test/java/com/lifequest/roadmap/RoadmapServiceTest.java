@@ -30,8 +30,8 @@ class RoadmapServiceTest {
     void setUp() {
         when(goals.getOwnedGoal(1L, "user")).thenReturn(goal);
         when(assessments.findByGoalId(1L)).thenReturn(Optional.of(assessment));
-        when(assessment.getCurrentLevel()).thenReturn("BEGINNER");
-        when(assessment.getDailyMinutes()).thenReturn(30);
+        when(assessment.getGoalOutcome()).thenReturn("Build a Java app");
+        when(assessment.getAvailableDays()).thenReturn(15);
         when(goal.getTitle()).thenReturn("Learn Java");
         when(goal.getCategory()).thenReturn("JAVA");
         when(roadmaps.save(any())).thenReturn(roadmap);
@@ -40,7 +40,7 @@ class RoadmapServiceTest {
     }
 
     @Test
-    void schedulesSessionsWithinDailyTimeAndUsesConfiguredReward() {
+    void schedulesAvailableDaysAndUsesConfiguredReward() {
         when(roadmaps.findByGoalId(1L)).thenReturn(Optional.empty(), Optional.of(roadmap));
         when(items.findAllByRoadmapIdOrderByDayNumber(2L)).thenReturn(List.of());
         service.generate(1L, "user");

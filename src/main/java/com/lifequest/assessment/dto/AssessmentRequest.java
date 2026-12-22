@@ -1,17 +1,8 @@
-
 package com.lifequest.assessment.dto;
 
 import jakarta.validation.constraints.*;
 
 public record AssessmentRequest(
-
-        @NotBlank
-        @Pattern(regexp = "BEGINNER|INTERMEDIATE|ADVANCED")
-        String currentLevel,
-
-        @NotNull
-        @Min(15)
-        @Max(600)
-        Integer dailyMinutes
-
+        @NotBlank @Size(max = 500) String goalOutcome,
+        @NotNull @Min(1) @Max(365) Integer availableDays
 ) {}

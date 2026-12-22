@@ -39,11 +39,11 @@ public class AssessmentService {
         Assessment assessment = repository.findByGoalId(goalId)
                 .orElseGet(() -> new Assessment(
                         goal,
-                        request.currentLevel(),
-                        request.dailyMinutes()
+                        request.goalOutcome(),
+                        request.availableDays()
                 ));
 
-        assessment.update(request.currentLevel(), request.dailyMinutes());
+        assessment.update(request.goalOutcome(), request.availableDays());
 
         repository.save(assessment);
     }
@@ -53,6 +53,6 @@ public class AssessmentService {
         goalService.getOwnedGoal(goalId, email);
         Assessment assessment = repository.findByGoalId(goalId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assessment not found"));
-        return new AssessmentRequest(assessment.getCurrentLevel(), assessment.getDailyMinutes());
+        return new AssessmentRequest(assessment.getGoalOutcome(), assessment.getAvailableDays());
     }
 }

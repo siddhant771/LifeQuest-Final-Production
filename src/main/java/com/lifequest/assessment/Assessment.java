@@ -1,4 +1,3 @@
-
 package com.lifequest.assessment;
 
 import com.lifequest.goal.Goal;
@@ -8,7 +7,6 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "assessments")
 public class Assessment {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -17,30 +15,30 @@ public class Assessment {
     @JoinColumn(name = "goal_id", nullable = false, unique = true)
     private Goal goal;
 
-    @Column(name = "current_level", nullable = false)
-    private String currentLevel;
+    @Column(name = "goal_outcome", nullable = false, length = 500)
+    private String goalOutcome;
 
-    @Column(name = "daily_minutes", nullable = false)
-    private Integer dailyMinutes;
+    @Column(name = "available_days", nullable = false)
+    private Integer availableDays;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
-    public void update(String level, Integer minutes) {
-        this.currentLevel = level;
-        this.dailyMinutes = minutes;
-    }
 
     protected Assessment() {}
 
-    public Assessment(Goal goal, String currentLevel, Integer dailyMinutes) {
+    public Assessment(Goal goal, String goalOutcome, Integer availableDays) {
         this.goal = goal;
-        this.currentLevel = currentLevel;
-        this.dailyMinutes = dailyMinutes;
         this.createdAt = LocalDateTime.now();
+        update(goalOutcome, availableDays);
+    }
+
+    public void update(String goalOutcome, Integer availableDays) {
+        this.goalOutcome = goalOutcome.trim();
+        this.availableDays = availableDays;
     }
 
     public Long getId() { return id; }
     public Goal getGoal() { return goal; }
-    public String getCurrentLevel() { return currentLevel; }
-    public Integer getDailyMinutes() { return dailyMinutes; }
+    public String getGoalOutcome() { return goalOutcome; }
+    public Integer getAvailableDays() { return availableDays; }
 }
