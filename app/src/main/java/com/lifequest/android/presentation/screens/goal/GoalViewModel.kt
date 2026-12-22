@@ -111,17 +111,17 @@ class GoalViewModel @Inject constructor(
         if (e.code() == 404) null else throw e
     }
 
-    fun submitAssessment(level: String, minutes: Int) {
+    fun submitAssessment(goalOutcome: String, availableDays: Int) {
         val goal = _state.value.selectedGoal ?: return
         if (_state.value.loading) return
-        if (level !in setOf("BEGINNER", "INTERMEDIATE", "ADVANCED") || minutes !in 15..600) {
-            _state.update { it.copy(message = "Choose a valid level and daily time") }
+        if (goalOutcome.isBlank() || goalOutcome.length > 500 || availableDays !in 1..365) {
+            _state.update { it.copy(message = "Describe your goal and enter 1 to 365 days") }
             return
         }
+        _state.update { it.copy(loading = true, message = null) }
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, message = null) }
             try {
-                val assessment = AssessmentRequest(level, minutes)
+                val assessment = AssessmentRequest(goalOutcome.trim(), availableDays)
                 repository.saveAssessment(goal.id, assessment)
                 if (_state.value.selectedGoal?.id == goal.id)
                     _state.update { it.copy(assessment = assessment, message = "Assessment saved") }

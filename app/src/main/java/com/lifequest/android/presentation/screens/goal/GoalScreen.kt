@@ -1,11 +1,11 @@
 package com.lifequest.android.presentation.screens.goal
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -28,15 +28,17 @@ fun GoalScreen(onLogout: () -> Unit, viewModel: GoalViewModel = hiltViewModel())
     var description by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("JAVA") }
     var categoryMenu by remember { mutableStateOf(false) }
-    var level by remember { mutableStateOf("BEGINNER") }
-    var minutes by remember { mutableIntStateOf(60) }
+    var outcome by remember { mutableStateOf("") }
+    var days by remember { mutableStateOf("7") }
 
     BackHandler(enabled = missions || details) {
         if (missions) missions = false else details = false
     }
     LaunchedEffect(state.selectedGoal?.id, state.assessment) {
-        level = state.assessment?.currentLevel ?: "BEGINNER"
-        minutes = state.assessment?.dailyMinutes ?: 60
+        outcome = state.assessment?.goalOutcome
+            ?: state.selectedGoal?.targetDescription?.takeIf { it.isNotBlank() }
+            ?: state.selectedGoal?.title.orEmpty()
+        days = (state.assessment?.availableDays ?: 7).toString()
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -139,23 +141,22 @@ fun GoalScreen(onLogout: () -> Unit, viewModel: GoalViewModel = hiltViewModel())
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(goal.title, style = MaterialTheme.typography.titleLarge)
                                     Text(goal.category, color = Accent)
-                                    Text("Assessment", style = MaterialTheme.typography.titleLarge)
-                                    Row(
-                                        Modifier.horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        listOf("BEGINNER", "INTERMEDIATE", "ADVANCED").forEach { option ->
-                                            FilterChip(selected = level == option, onClick = { level = option }, label = { Text(option) })
-                                        }
-                                    }
-                                    Text("Daily available time: " + minutes + " minutes")
-                                    Slider(
-                                        value = minutes.toFloat(), onValueChange = { minutes = it.toInt() },
-                                        valueRange = 15f..600f, steps = 38
+                                    Text("Plan your roadmap", style = MaterialTheme.typography.titleLarge)
+                                    OutlinedTextField(
+                                        value = outcome, onValueChange = { outcome = it.take(500) },
+                                        label = { Text("What do you want to achieve?") },
+                                        modifier = Modifier.fillMaxWidth(), minLines = 3
+                                    )
+                                    OutlinedTextField(
+                                        value = days, onValueChange = { days = it.filter { ch -> ch.isDigit() }.take(3) },
+                                        label = { Text("Days available") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        singleLine = true, modifier = Modifier.fillMaxWidth()
                                     )
                                     Button(
-                                        onClick = { viewModel.submitAssessment(level, minutes) },
-                                        enabled = !state.loading, modifier = Modifier.fillMaxWidth()
+                                        onClick = { days.toIntOrNull()?.let { viewModel.submitAssessment(outcome, it) } },
+                                        enabled = !state.loading && outcome.isNotBlank() && (days.toIntOrNull() ?: 0) in 1..365,
+                                        modifier = Modifier.fillMaxWidth()
                                     ) { Text("Save assessment") }
                                     OutlinedButton(
                                         onClick = viewModel::generateRoadmap,
