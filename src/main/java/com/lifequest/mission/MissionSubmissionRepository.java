@@ -17,6 +17,9 @@ public interface MissionSubmissionRepository
 
     List<MissionSubmission> findAllByRoadmapItemIdIn(Collection<Long> roadmapItemIds);
 
+    Optional<MissionSubmission> findFirstByStatusAndAutoReviewStateOrderBySubmittedAtAsc(
+            String status, String autoReviewState);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from MissionSubmission s where s.roadmapItemId = :id")
     Optional<MissionSubmission> lockByRoadmapItemId(@Param("id") Long id);

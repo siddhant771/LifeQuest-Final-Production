@@ -30,6 +30,12 @@ public class MissionSubmission {
     @Column(name = "proof_file_type", length = 100)
     private String proofFileType;
 
+    @Column(name = "proof_version", nullable = false)
+    private int proofVersion = 1;
+
+    @Column(name = "auto_review_state", nullable = false, length = 20)
+    private String autoReviewState = "MANUAL";
+
     @Column(nullable = false, length = 30)
     private String status;
 
@@ -65,6 +71,7 @@ public class MissionSubmission {
         this.reviewerNote = null;
         this.submittedAt = LocalDateTime.now();
         this.reviewedAt = null;
+        this.proofVersion++;
     }
 
     public void review(String decision, String note) {
@@ -76,8 +83,16 @@ public class MissionSubmission {
     public void setFileDetails(String name, String type) {
         this.proofFileName = name;
         this.proofFileType = type;
+        this.autoReviewState = name == null ? "MANUAL" : "QUEUED";
     }
 
+    public void setAutomaticReviewState(String state, String note) {
+        this.autoReviewState = state;
+        this.reviewerNote = note;
+    }
+
+    public int getProofVersion() { return proofVersion; }
+    public String getAutoReviewState() { return autoReviewState; }
     public String getProofFileName() { return proofFileName; }
     public String getProofFileType() { return proofFileType; }
 
