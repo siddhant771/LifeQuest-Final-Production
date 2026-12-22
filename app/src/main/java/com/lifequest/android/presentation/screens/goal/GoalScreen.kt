@@ -56,11 +56,13 @@ fun GoalScreen(onLogout: () -> Unit, viewModel: GoalViewModel = hiltViewModel())
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (details) "Goal details" else "Your goals", style = MaterialTheme.typography.headlineMedium)
-                            TextButton(onClick = onLogout) { Text("Logout") }
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(if (details) "Goal details" else "Your goals", style = MaterialTheme.typography.headlineMedium)
+                                TextButton(onClick = onLogout) { Text("Logout") }
+                            }
+                            if (details) TextButton(onClick = { details = false }) { Text("Back to goals") }
                         }
-                        if (details) TextButton(onClick = { details = false }) { Text("Back to goals") }
                     }
                     if (state.loading || state.message != null) {
                         item {
@@ -70,41 +72,43 @@ fun GoalScreen(onLogout: () -> Unit, viewModel: GoalViewModel = hiltViewModel())
                     }
                     if (!details) {
                         item {
-                            Text("Create a goal", style = MaterialTheme.typography.titleLarge)
-                            OutlinedTextField(
-                                value = title, onValueChange = { title = it.take(150) },
-                                label = { Text("Goal title") }, singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Box {
-                                OutlinedButton(onClick = { categoryMenu = true }) {
-                                    Text("Category: " + category)
-                                }
-                                DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
-                                    listOf("JAVA", "DSA", "ANDROID").forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { Text(option) },
-                                            onClick = { category = option; categoryMenu = false }
-                                        )
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("Create a goal", style = MaterialTheme.typography.titleLarge)
+                                OutlinedTextField(
+                                    value = title, onValueChange = { title = it.take(150) },
+                                    label = { Text("Goal title") }, singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Box {
+                                    OutlinedButton(onClick = { categoryMenu = true }) {
+                                        Text("Category: " + category)
+                                    }
+                                    DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
+                                        listOf("JAVA", "DSA", "ANDROID").forEach { option ->
+                                            DropdownMenuItem(
+                                                text = { Text(option) },
+                                                onClick = { category = option; categoryMenu = false }
+                                            )
+                                        }
                                     }
                                 }
+                                OutlinedTextField(
+                                    value = description, onValueChange = { description = it.take(500) },
+                                    label = { Text("What do you want to achieve?") },
+                                    modifier = Modifier.fillMaxWidth(), minLines = 2
+                                )
+                                Button(
+                                    onClick = {
+                                        viewModel.createGoal(title.trim(), category, description.trim()) {
+                                            title = ""
+                                            description = ""
+                                            details = true
+                                        }
+                                    },
+                                    enabled = title.isNotBlank() && !state.loading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Create goal") }
                             }
-                            OutlinedTextField(
-                                value = description, onValueChange = { description = it.take(500) },
-                                label = { Text("What do you want to achieve?") },
-                                modifier = Modifier.fillMaxWidth(), minLines = 2
-                            )
-                            Button(
-                                onClick = {
-                                    viewModel.createGoal(title.trim(), category, description.trim()) {
-                                        title = ""
-                                        description = ""
-                                        details = true
-                                    }
-                                },
-                                enabled = title.isNotBlank() && !state.loading,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Create goal") }
                         }
                         item {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -132,36 +136,38 @@ fun GoalScreen(onLogout: () -> Unit, viewModel: GoalViewModel = hiltViewModel())
                     } else {
                         state.selectedGoal?.let { goal ->
                             item {
-                                Text(goal.title, style = MaterialTheme.typography.titleLarge)
-                                Text(goal.category, color = Accent)
-                                Text("Assessment", style = MaterialTheme.typography.titleLarge)
-                                Row(
-                                    Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    listOf("BEGINNER", "INTERMEDIATE", "ADVANCED").forEach { option ->
-                                        FilterChip(selected = level == option, onClick = { level = option }, label = { Text(option) })
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(goal.title, style = MaterialTheme.typography.titleLarge)
+                                    Text(goal.category, color = Accent)
+                                    Text("Assessment", style = MaterialTheme.typography.titleLarge)
+                                    Row(
+                                        Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        listOf("BEGINNER", "INTERMEDIATE", "ADVANCED").forEach { option ->
+                                            FilterChip(selected = level == option, onClick = { level = option }, label = { Text(option) })
+                                        }
                                     }
+                                    Text("Daily available time: " + minutes + " minutes")
+                                    Slider(
+                                        value = minutes.toFloat(), onValueChange = { minutes = it.toInt() },
+                                        valueRange = 15f..600f, steps = 38
+                                    )
+                                    Button(
+                                        onClick = { viewModel.submitAssessment(level, minutes) },
+                                        enabled = !state.loading, modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Save assessment") }
+                                    OutlinedButton(
+                                        onClick = viewModel::generateRoadmap,
+                                        enabled = !state.loading && state.assessment != null,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Generate or open roadmap") }
+                                    Button(
+                                        onClick = { missions = true },
+                                        enabled = !state.loading && state.roadmap != null,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("View missions") }
                                 }
-                                Text("Daily available time: " + minutes + " minutes")
-                                Slider(
-                                    value = minutes.toFloat(), onValueChange = { minutes = it.toInt() },
-                                    valueRange = 15f..600f, steps = 38
-                                )
-                                Button(
-                                    onClick = { viewModel.submitAssessment(level, minutes) },
-                                    enabled = !state.loading, modifier = Modifier.fillMaxWidth()
-                                ) { Text("Save assessment") }
-                                OutlinedButton(
-                                    onClick = viewModel::generateRoadmap,
-                                    enabled = !state.loading && state.assessment != null,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Generate or open roadmap") }
-                                Button(
-                                    onClick = { missions = true },
-                                    enabled = !state.loading && state.roadmap != null,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("View missions") }
                             }
                             state.roadmap?.let { roadmap ->
                                 item { Text(roadmap.title, style = MaterialTheme.typography.titleLarge) }
