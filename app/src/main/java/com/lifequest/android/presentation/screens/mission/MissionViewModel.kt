@@ -30,6 +30,7 @@ class MissionViewModel @Inject constructor(
     val state = _state.asStateFlow()
     private var loadJob: Job? = null
     private var loadVersion = 0
+    private var mutationVersion = 0
     private var activeGoalId: Long? = null
 
     fun load(goalId: Long) {
@@ -65,6 +66,7 @@ class MissionViewModel @Inject constructor(
             _state.update { it.copy(message = "Choose a proof file first") }
             return
         }
+        mutationVersion++
         _state.update { it.copy(loading = true, message = null) }
         viewModelScope.launch {
             try {
@@ -101,6 +103,21 @@ class MissionViewModel @Inject constructor(
             } finally {
                 if (activeGoalId == goalId) _state.update { it.copy(loading = false) }
             }
+        }
+    }
+
+    suspend fun refreshPending(goalId: Long) {
+        val version = mutationVersion
+        if (activeGoalId != goalId || _state.value.loading) return
+        try {
+            val missions = repository.getMissions(goalId)
+            val progress = repository.getProgress()
+            if (activeGoalId == goalId && version == mutationVersion && !_state.value.loading) {
+                _state.update { it.copy(missions = missions, totalXp = progress.totalXp) }
+            }
+        } catch (e: CancellationException) { throw e
+        } catch (_: Exception) {
+            // The manual refresh button remains available.
         }
     }
 

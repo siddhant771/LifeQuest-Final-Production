@@ -22,6 +22,8 @@ import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -51,6 +53,15 @@ fun MissionScreen(goalId: Long, viewModel: MissionViewModel = hiltViewModel()) {
     }
 
     LaunchedEffect(goalId) { viewModel.load(goalId) }
+    val hasPending = state.missions.any { it.status == "PENDING_REVIEW" }
+    LaunchedEffect(goalId, hasPending) {
+        if (hasPending) {
+            while (isActive) {
+                delay(5000)
+                viewModel.refreshPending(goalId)
+            }
+        }
+    }
     LaunchedEffect(state.message) {
         if (state.message == "Proof submitted for review") {
             selectedId = null
@@ -94,6 +105,7 @@ fun MissionScreen(goalId: Long, viewModel: MissionViewModel = hiltViewModel()) {
                     Text(mission.title, style = MaterialTheme.typography.titleLarge)
                     Text(mission.description)
                     Text("Status: " + mission.status.replace('_', ' '))
+                    if (mission.status == "PENDING_REVIEW") Text("Review in progress or awaiting a reviewer.")
                     mission.reviewerNote?.let { Text("Feedback: " + it) }
                     mission.proofFileName?.let { name ->
                         Text("Proof: " + name)
