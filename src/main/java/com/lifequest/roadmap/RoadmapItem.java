@@ -28,18 +28,23 @@ public class RoadmapItem {
     @Column(nullable = false)
     private boolean completed = false;
 
+    @Column(name = "xp_reward", nullable = false)
+    private int xpReward;
+
     protected RoadmapItem() {}
 
     public RoadmapItem(
             Roadmap roadmap,
             Integer dayNumber,
             String title,
-            String description
+            String description,
+            int xpReward
     ) {
         this.roadmap = roadmap;
         this.dayNumber = dayNumber;
         this.title = title;
         this.description = description;
+        this.xpReward = xpReward;
     }
     public void markCompleted() {
         this.completed = true;
@@ -50,6 +55,7 @@ public class RoadmapItem {
     public String getTitle() { return title; }
     public String getDescription() { return description; }
     public boolean isCompleted() { return completed; }
+    public int getXpReward() { return xpReward; }
     public Roadmap getRoadmap() {
         return roadmap;
     }

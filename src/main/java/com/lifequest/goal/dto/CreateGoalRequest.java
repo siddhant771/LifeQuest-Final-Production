@@ -10,6 +10,7 @@ public record CreateGoalRequest(
         String title,
 
         @NotBlank
+        @Size(max = 50)
         String category,
 
         @Size(max = 500)

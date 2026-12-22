@@ -7,6 +7,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.dao.DataIntegrityViolationException;
+import java.util.Locale;
 
 import java.util.List;
 
@@ -19,15 +21,25 @@ public class GoalService {
         this.repository = repository;
     }
 
+    @Transactional
     public GoalResponse create(String email, CreateGoalRequest request) {
+        String title = request.title().trim();
+        String category = request.category().trim().toUpperCase(Locale.ROOT);
+        if (repository.existsByOwnerEmailAndTitleIgnoreCaseAndCategoryIgnoreCase(email, title, category)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A goal with this title and category already exists");
+        }
         Goal goal = new Goal(
                 email,
-                request.title().trim(),
-                request.category().trim().toUpperCase(),
+                title,
+                category,
                 request.targetDescription()
         );
 
-        return GoalResponse.from(repository.save(goal));
+        try {
+            return GoalResponse.from(repository.saveAndFlush(goal));
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Goal could not be created", ex);
+        }
     }
 
     public List<GoalResponse> getMyGoals(String email) {

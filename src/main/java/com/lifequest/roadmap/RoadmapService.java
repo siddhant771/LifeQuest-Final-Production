@@ -5,11 +5,13 @@ import com.lifequest.assessment.Assessment;
 import com.lifequest.assessment.AssessmentRepository;
 import com.lifequest.goal.Goal;
 import com.lifequest.goal.GoalService;
+import com.lifequest.goal.GoalRepository;
 import com.lifequest.roadmap.dto.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.util.List;
 
@@ -17,26 +19,34 @@ import java.util.List;
 public class RoadmapService {
 
     private final GoalService goalService;
+    private final GoalRepository goalRepository;
     private final AssessmentRepository assessmentRepository;
     private final RoadmapRepository roadmapRepository;
     private final RoadmapItemRepository itemRepository;
+    private final int missionXp;
 
     public RoadmapService(
             GoalService goalService,
+            GoalRepository goalRepository,
             AssessmentRepository assessmentRepository,
             RoadmapRepository roadmapRepository,
-            RoadmapItemRepository itemRepository
+            RoadmapItemRepository itemRepository,
+            @Value("${app.mission.xp:50}") int missionXp
     ) {
         this.goalService = goalService;
+        this.goalRepository = goalRepository;
         this.assessmentRepository = assessmentRepository;
         this.roadmapRepository = roadmapRepository;
         this.itemRepository = itemRepository;
+        if (missionXp <= 0) throw new IllegalArgumentException("Mission XP must be positive");
+        this.missionXp = missionXp;
     }
 
     @Transactional
     public RoadmapResponse generate(Long goalId, String email) {
 
         Goal goal = goalService.getOwnedGoal(goalId, email);
+        goalRepository.lockForUpdate(goalId);
 
         Assessment assessment = assessmentRepository.findByGoalId(goalId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -44,16 +54,13 @@ public class RoadmapService {
                         "Complete the assessment first"
                 ));
 
-        // Regenerate by replacing the old roadmap.
-        roadmapRepository.findByGoalId(goalId).ifPresent(old -> {
-            itemRepository.deleteAll(
-                    itemRepository.findAllByRoadmapIdOrderByDayNumber(old.getId())
-            );
-            roadmapRepository.delete(old);
-        });
+        // Preserve mission IDs and submissions when generation is requested again.
+        if (roadmapRepository.findByGoalId(goalId).isPresent()) {
+            return getRoadmap(goalId, email);
+        }
 
         Roadmap roadmap = roadmapRepository.save(
-                new Roadmap(goal, goal.getTitle() + " Roadmap")
+                new Roadmap(goal, goal.getTitle().substring(0, Math.min(142, goal.getTitle().length())) + " Roadmap")
         );
 
         List<String[]> template = getTemplate(
@@ -61,15 +68,25 @@ public class RoadmapService {
                 assessment.getCurrentLevel()
         );
 
-        for (int i = 0; i < template.size(); i++) {
-            String[] step = template.get(i);
-
-            itemRepository.save(new RoadmapItem(
-                    roadmap,
-                    i + 1,
-                    step[0],
-                    step[1]
-            ));
+        int estimatedMinutes = switch (assessment.getCurrentLevel()) {
+            case "ADVANCED" -> 45;
+            case "INTERMEDIATE" -> 60;
+            default -> 90;
+        };
+        int dailyMinutes = assessment.getDailyMinutes();
+        int day = 1;
+        for (String[] step : template) {
+            int sessions = (estimatedMinutes + dailyMinutes - 1) / dailyMinutes;
+            for (int session = 1; session <= sessions; session++) {
+                String title = sessions == 1 ? step[0] : step[0] + " (" + session + "/" + sessions + ")";
+                String guidance = switch (assessment.getCurrentLevel()) {
+                    case "ADVANCED" -> "Focus on independent practice and edge cases.";
+                    case "INTERMEDIATE" -> "Apply the concepts in a small exercise.";
+                    default -> "Start with examples and practice the basics.";
+                };
+                String description = step[1] + " Work for up to " + dailyMinutes + " minutes. " + guidance;
+                itemRepository.save(new RoadmapItem(roadmap, day++, title, description, missionXp));
+            }
         }
 
         return getRoadmap(goalId, email);

@@ -38,6 +38,12 @@ public class RoadmapController {
         );
     }
 
+    @GetMapping("/assessment")
+    public AssessmentRequest getAssessment(
+            @PathVariable Long goalId, Authentication authentication) {
+        return assessmentService.get(goalId, authentication.getName());
+    }
+
     @PostMapping("/roadmap")
     public RoadmapResponse generate(
             @PathVariable Long goalId,

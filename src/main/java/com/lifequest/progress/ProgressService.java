@@ -29,16 +29,10 @@ public class ProgressService {
             return;
         }
 
-        UserProgress progress = progressRepository
-                .findByOwnerEmail(email)
-                .orElseGet(() -> new UserProgress(email));
-
-        progress.addXp(xp);
-        progressRepository.save(progress);
-
-        transactionRepository.save(
+        transactionRepository.saveAndFlush(
                 new XpTransaction(email, submissionId, xp)
         );
+        progressRepository.incrementXp(email, xp);
     }
 
     public int getTotalXp(String email) {

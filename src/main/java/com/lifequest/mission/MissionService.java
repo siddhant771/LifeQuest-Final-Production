@@ -67,7 +67,7 @@ public class MissionService {
                             submission == null ? null : submission.getProofText(),
                             submission == null ? null : submission.getProofUrl(),
                             submission == null ? null : submission.getReviewerNote(),
-                            50
+                            item.getXpReward()
                     );
                 })
                 .toList();
@@ -94,7 +94,7 @@ public class MissionService {
                 ));
 
         MissionSubmission submission =
-                submissionRepository.findByRoadmapItemId(missionId)
+                submissionRepository.lockByRoadmapItemId(missionId)
                         .orElse(null);
 
         if (submission != null &&
@@ -105,9 +105,9 @@ public class MissionService {
         }
 
         if (submission != null &&
-                "APPROVED".equals(submission.getStatus())) {
+                !"REJECTED".equals(submission.getStatus())) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Mission already approved"
+                    HttpStatus.CONFLICT, "Only rejected submissions can be resubmitted"
             );
         }
 
@@ -144,7 +144,7 @@ public class MissionService {
         }
 
         MissionSubmission submission =
-                submissionRepository.findByRoadmapItemId(missionId)
+                submissionRepository.lockByRoadmapItemId(missionId)
                         .orElseThrow(() -> new ResponseStatusException(
                                 HttpStatus.NOT_FOUND, "Submission not found"
                         ));
@@ -170,7 +170,7 @@ public class MissionService {
             progressService.awardXp(
                     submission.getOwnerEmail(),
                     submission.getId(),
-                    50
+                    item.getXpReward()
             );
         }
 
@@ -193,7 +193,7 @@ public class MissionService {
                 submission.getProofText(),
                 submission.getProofUrl(),
                 submission.getReviewerNote(),
-                50
+                item.getXpReward()
         );
     }
 }
