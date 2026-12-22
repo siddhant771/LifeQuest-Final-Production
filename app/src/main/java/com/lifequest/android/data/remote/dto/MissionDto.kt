@@ -1,4 +1,3 @@
-
 package com.lifequest.android.data.remote.dto
 
 data class MissionDto(
@@ -10,5 +9,8 @@ data class MissionDto(
     val proofText: String?,
     val proofUrl: String?,
     val reviewerNote: String?,
-    val xpReward: Int
+    val xpReward: Int,
+    val proofFileName: String? = null,
+    val proofFileType: String? = null,
+    val proofFileBase64: String? = null
 )

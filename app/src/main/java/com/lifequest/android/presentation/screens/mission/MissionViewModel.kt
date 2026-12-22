@@ -3,10 +3,10 @@ package com.lifequest.android.presentation.screens.mission
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lifequest.android.data.remote.dto.MissionDto
+import com.lifequest.android.data.remote.dto.ProofAttachment
 import com.lifequest.android.data.repository.MissionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import java.net.URI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +18,8 @@ data class MissionUiState(
     val missions: List<MissionDto> = emptyList(),
     val totalXp: Int = 0,
     val loading: Boolean = false,
-    val message: String? = null
+    val message: String? = null,
+    val preview: MissionDto? = null
 )
 
 @HiltViewModel
@@ -58,20 +59,16 @@ class MissionViewModel @Inject constructor(
         }
     }
 
-    fun submitProof(goalId: Long, missionId: Long, proofText: String, proofUrl: String) {
+    fun submitProof(goalId: Long, missionId: Long, text: String, file: ProofAttachment) {
         if (_state.value.loading || activeGoalId != goalId) return
-        val validUrl = proofUrl.isBlank() || runCatching {
-            val uri = URI(proofUrl)
-            uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank()
-        }.getOrDefault(false)
-        if (proofText.isBlank() || proofText.length > 1000 || proofUrl.length > 500 || !validUrl) {
-            _state.update { it.copy(message = "Enter proof text and a valid HTTP or HTTPS link if provided") }
+        if (text.length > 1000 || file.fileBase64.isBlank()) {
+            _state.update { it.copy(message = "Choose a proof file first") }
             return
         }
+        _state.update { it.copy(loading = true, message = null) }
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, message = null) }
             try {
-                val submission = repository.submitProof(goalId, missionId, proofText, proofUrl)
+                val submission = repository.submitProof(goalId, missionId, text, file)
                 if (activeGoalId == goalId) {
                     _state.update {
                         it.copy(missions = it.missions.map { mission ->
@@ -81,10 +78,31 @@ class MissionViewModel @Inject constructor(
                 }
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
-                _state.update { it.copy(message = e.message ?: "Proof submission failed") }
+                if (activeGoalId == goalId) _state.update { it.copy(message = e.message ?: "Proof submission failed") }
             } finally {
                 if (activeGoalId == goalId) _state.update { it.copy(loading = false) }
             }
         }
     }
+
+    fun previewProof(goalId: Long, missionId: Long) {
+        if (_state.value.loading) return
+        _state.update { it.copy(loading = true, message = null) }
+        viewModelScope.launch {
+            try {
+                val mission = repository.getProof(goalId, missionId)
+                if (activeGoalId == goalId) {
+                    if (mission?.proofFileBase64 != null) _state.update { it.copy(preview = mission) }
+                    else _state.update { it.copy(message = "No attachment found") }
+                }
+            } catch (e: CancellationException) { throw e
+            } catch (e: Exception) {
+                if (activeGoalId == goalId) _state.update { it.copy(message = e.message ?: "Could not load proof") }
+            } finally {
+                if (activeGoalId == goalId) _state.update { it.copy(loading = false) }
+            }
+        }
+    }
+
+    fun closePreview() { _state.update { it.copy(preview = null) } }
 }

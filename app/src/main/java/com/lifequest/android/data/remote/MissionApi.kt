@@ -8,7 +8,8 @@ interface MissionApi {
 
     @GET("api/v1/goals/{goalId}/missions")
     suspend fun getMissions(
-        @Path("goalId") goalId: Long
+        @Path("goalId") goalId: Long,
+        @Query("proofMissionId") proofMissionId: Long? = null
     ): List<MissionDto>
 
     @POST("api/v1/goals/{goalId}/missions/{missionId}/proof")
