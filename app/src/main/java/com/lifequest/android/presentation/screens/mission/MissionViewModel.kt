@@ -28,25 +28,38 @@ class MissionViewModel @Inject constructor(
     private val _state = MutableStateFlow(MissionUiState())
     val state = _state.asStateFlow()
     private var loadJob: Job? = null
+    private var loadVersion = 0
+    private var activeGoalId: Long? = null
 
     fun load(goalId: Long) {
+        val version = ++loadVersion
         loadJob?.cancel()
-        loadJob = viewModelScope.launch {
+        if (activeGoalId != goalId) {
+            activeGoalId = goalId
+            _state.value = MissionUiState(loading = true)
+        } else {
             _state.update { it.copy(loading = true, message = null) }
+        }
+        loadJob = viewModelScope.launch {
             try {
                 val missions = repository.getMissions(goalId)
+                if (version != loadVersion) return@launch
                 _state.update { it.copy(missions = missions) }
                 val progress = repository.getProgress()
-                _state.update { it.copy(totalXp = progress.totalXp) }
+                if (version == loadVersion) _state.update { it.copy(totalXp = progress.totalXp) }
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
-                _state.update { it.copy(message = e.message ?: "Could not refresh missions") }
-            } finally { _state.update { it.copy(loading = false) } }
+                if (version == loadVersion) {
+                    _state.update { it.copy(message = e.message ?: "Could not refresh missions") }
+                }
+            } finally {
+                if (version == loadVersion) _state.update { it.copy(loading = false) }
+            }
         }
     }
 
     fun submitProof(goalId: Long, missionId: Long, proofText: String, proofUrl: String) {
-        if (_state.value.loading) return
+        if (_state.value.loading || activeGoalId != goalId) return
         val validUrl = proofUrl.isBlank() || runCatching {
             val uri = URI(proofUrl)
             uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank()
@@ -59,15 +72,19 @@ class MissionViewModel @Inject constructor(
             _state.update { it.copy(loading = true, message = null) }
             try {
                 val submission = repository.submitProof(goalId, missionId, proofText, proofUrl)
-                _state.update {
-                    it.copy(missions = it.missions.map { mission ->
-                        if (mission.missionId == missionId) submission else mission
-                    }, message = "Proof submitted for review")
+                if (activeGoalId == goalId) {
+                    _state.update {
+                        it.copy(missions = it.missions.map { mission ->
+                            if (mission.missionId == missionId) submission else mission
+                        }, message = "Proof submitted for review")
+                    }
                 }
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
                 _state.update { it.copy(message = e.message ?: "Proof submission failed") }
-            } finally { _state.update { it.copy(loading = false) } }
+            } finally {
+                if (activeGoalId == goalId) _state.update { it.copy(loading = false) }
+            }
         }
     }
 }
