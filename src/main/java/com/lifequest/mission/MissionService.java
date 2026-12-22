@@ -12,8 +12,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class MissionService {
@@ -50,13 +51,18 @@ public class MissionService {
                         HttpStatus.NOT_FOUND, "Roadmap not found"
                 ));
 
-        return itemRepository
-                .findAllByRoadmapIdOrderByDayNumber(roadmap.getId())
+        List<RoadmapItem> items = itemRepository
+                .findAllByRoadmapIdOrderByDayNumber(roadmap.getId());
+        if (items.isEmpty()) return List.of();
+
+        Map<Long, MissionSubmission> submissions = submissionRepository
+                .findAllByRoadmapItemIdIn(items.stream().map(RoadmapItem::getId).toList())
                 .stream()
+                .collect(Collectors.toMap(MissionSubmission::getRoadmapItemId, submission -> submission));
+
+        return items.stream()
                 .map(item -> {
-                    MissionSubmission submission =
-                            submissionRepository.findByRoadmapItemId(item.getId())
-                                    .orElse(null);
+                    MissionSubmission submission = submissions.get(item.getId());
 
                     return new MissionResponse(
                             item.getId(),
@@ -87,7 +93,7 @@ public class MissionService {
                         HttpStatus.NOT_FOUND, "Roadmap not found"
                 ));
 
-        RoadmapItem item = itemRepository.findById(missionId)
+        RoadmapItem item = itemRepository.lockForUpdate(missionId)
                 .filter(value -> value.getRoadmap().getId().equals(roadmap.getId()))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Mission not found"
@@ -143,6 +149,11 @@ public class MissionService {
             );
         }
 
+        RoadmapItem item = itemRepository.lockForUpdate(missionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Mission not found"
+                ));
+
         MissionSubmission submission =
                 submissionRepository.lockByRoadmapItemId(missionId)
                         .orElseThrow(() -> new ResponseStatusException(
@@ -154,11 +165,6 @@ public class MissionService {
                     HttpStatus.CONFLICT, "Submission already reviewed"
             );
         }
-
-        RoadmapItem item = itemRepository.findById(missionId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Mission not found"
-                ));
 
         String decision = request.decision();
 
