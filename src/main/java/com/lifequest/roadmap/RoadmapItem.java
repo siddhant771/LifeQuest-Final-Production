@@ -11,6 +11,7 @@ public class RoadmapItem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "roadmap_id", nullable = false)
     private Roadmap roadmap;
@@ -49,4 +50,7 @@ public class RoadmapItem {
     public String getTitle() { return title; }
     public String getDescription() { return description; }
     public boolean isCompleted() { return completed; }
+    public Roadmap getRoadmap() {
+        return roadmap;
+    }
 }
