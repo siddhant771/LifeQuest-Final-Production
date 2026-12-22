@@ -10,6 +10,7 @@ import javax.inject.Singleton
 class GoalRepository @Inject constructor(
     private val api: GoalApi
 ) {
+    suspend fun getAssessment(goalId: Long) = api.getAssessment(goalId)
 
     suspend fun createGoal(request: GoalRequest): GoalDto {
         return api.createGoal(request)

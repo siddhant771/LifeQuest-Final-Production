@@ -1,4 +1,3 @@
-
 package com.lifequest.android.presentation.screens.goal
 
 import androidx.lifecycle.ViewModel
@@ -7,13 +6,18 @@ import com.lifequest.android.data.remote.dto.*
 import com.lifequest.android.data.repository.GoalRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 data class GoalUiState(
     val goals: List<GoalDto> = emptyList(),
     val selectedGoal: GoalDto? = null,
+    val assessment: AssessmentRequest? = null,
     val roadmap: RoadmapDto? = null,
     val loading: Boolean = false,
     val message: String? = null
@@ -23,144 +27,103 @@ data class GoalUiState(
 class GoalViewModel @Inject constructor(
     private val repository: GoalRepository
 ) : ViewModel() {
-
     private val _state = MutableStateFlow(GoalUiState())
     val state = _state.asStateFlow()
+    private var selectionJob: Job? = null
 
-    init {
-        loadGoals()
-    }
+    init { loadGoals() }
 
     fun loadGoals() {
+        if (_state.value.loading) return
         viewModelScope.launch {
+            _state.update { it.copy(loading = true, message = null) }
             try {
-                _state.value = _state.value.copy(loading = true)
                 val goals = repository.getMyGoals()
-                _state.value = _state.value.copy(
-                    goals = goals,
-                    loading = false
-                )
+                _state.update { it.copy(goals = goals) }
+            } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    loading = false,
-                    message = e.message ?: "Could not load goals"
-                )
-            }
+                _state.update { it.copy(message = e.message ?: "Could not load goals") }
+            } finally { _state.update { it.copy(loading = false) } }
         }
     }
 
-    fun createGoal(
-        title: String,
-        category: String,
-        description: String
-    ) {
+    fun createGoal(title: String, category: String, description: String) {
+        if (_state.value.loading || title.isBlank() || title.length > 150) return
         viewModelScope.launch {
+            _state.update { it.copy(loading = true, message = null) }
             try {
-                _state.value = _state.value.copy(
-                    loading = true,
-                    message = null
-                )
-
-                val goal = repository.createGoal(
-                    GoalRequest(title, category, description)
-                )
-
-                _state.value = _state.value.copy(
-                    goals = listOf(goal) + _state.value.goals,
-                    selectedGoal = goal,
-                    loading = false,
-                    message = "Goal created"
-                )
+                val goal = repository.createGoal(GoalRequest(title.trim(), category, description.trim()))
+                val goals = try { repository.getMyGoals() } catch (e: CancellationException) { throw e
+                    } catch (e: Exception) { listOf(goal) + _state.value.goals.filter { it.id != goal.id } }
+                _state.update { it.copy(goals = goals, loading = false, message = "Goal created") }
+                selectGoal(goal)
+            } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    loading = false,
-                    message = e.message ?: "Could not create goal"
-                )
+                _state.update { it.copy(loading = false, message = e.message ?: "Could not create goal") }
             }
         }
     }
 
     fun selectGoal(goal: GoalDto) {
-        _state.value = _state.value.copy(
-            selectedGoal = goal,
-            roadmap = null,
-            message = null
-        )
+        selectionJob?.cancel()
+        _state.update { it.copy(selectedGoal = goal, assessment = null, roadmap = null, loading = true, message = null) }
+        selectionJob = viewModelScope.launch {
+            try {
+                val assessment = optional { repository.getAssessment(goal.id) }
+                val roadmap = optional { repository.getRoadmap(goal.id) }
+                _state.update { it.copy(assessment = assessment, roadmap = roadmap) }
+            } catch (e: CancellationException) { throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e.message ?: "Could not load goal details") }
+            } finally {
+                if (_state.value.selectedGoal?.id == goal.id) _state.update { it.copy(loading = false) }
+            }
+        }
+    }
+
+    private suspend fun <T> optional(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: HttpException) {
+        if (e.code() == 404) null else throw e
     }
 
     fun submitAssessment(level: String, minutes: Int) {
         val goal = _state.value.selectedGoal ?: return
-
+        if (_state.value.loading) return
+        if (level !in setOf("BEGINNER", "INTERMEDIATE", "ADVANCED") || minutes !in 15..600) {
+            _state.update { it.copy(message = "Choose a valid level and daily time") }
+            return
+        }
         viewModelScope.launch {
+            _state.update { it.copy(loading = true, message = null) }
             try {
-                _state.value = _state.value.copy(
-                    loading = true,
-                    message = null
-                )
-
-                repository.saveAssessment(
-                    goal.id,
-                    AssessmentRequest(level, minutes)
-                )
-
-                _state.value = _state.value.copy(
-                    loading = false,
-                    message = "Assessment saved"
-                )
+                val assessment = AssessmentRequest(level, minutes)
+                repository.saveAssessment(goal.id, assessment)
+                if (_state.value.selectedGoal?.id == goal.id)
+                    _state.update { it.copy(assessment = assessment, message = "Assessment saved") }
+            } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    loading = false,
-                    message = e.message ?: "Assessment failed"
-                )
-            }
+                _state.update { it.copy(message = e.message ?: "Assessment failed") }
+            } finally { _state.update { it.copy(loading = false) } }
         }
     }
 
-    fun generateRoadmap() {
+    fun generateRoadmap() = loadRoadmap(generate = true)
+    fun openRoadmap() = loadRoadmap(generate = false)
+
+    private fun loadRoadmap(generate: Boolean) {
         val goal = _state.value.selectedGoal ?: return
-
+        if (_state.value.loading) return
         viewModelScope.launch {
+            _state.update { it.copy(loading = true, message = null) }
             try {
-                _state.value = _state.value.copy(
-                    loading = true,
-                    message = null
-                )
-
-                val roadmap = repository.generateRoadmap(goal.id)
-
-                _state.value = _state.value.copy(
-                    roadmap = roadmap,
-                    loading = false,
-                    message = "Roadmap generated"
-                )
+                val roadmap = if (generate) repository.generateRoadmap(goal.id) else repository.getRoadmap(goal.id)
+                if (_state.value.selectedGoal?.id == goal.id)
+                    _state.update { it.copy(roadmap = roadmap, message = if (generate) "Roadmap ready" else null) }
+            } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    loading = false,
-                    message = e.message ?: "Roadmap generation failed"
-                )
-            }
-        }
-    }
-
-    fun openRoadmap() {
-        val goal = _state.value.selectedGoal ?: return
-
-        viewModelScope.launch {
-            try {
-                _state.value = _state.value.copy(loading = true)
-
-                val roadmap = repository.getRoadmap(goal.id)
-
-                _state.value = _state.value.copy(
-                    roadmap = roadmap,
-                    loading = false
-                )
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    loading = false,
-                    message = e.message ?: "Could not load roadmap"
-                )
-            }
+                _state.update { it.copy(message = e.message ?: "Could not load roadmap") }
+            } finally { _state.update { it.copy(loading = false) } }
         }
     }
 }

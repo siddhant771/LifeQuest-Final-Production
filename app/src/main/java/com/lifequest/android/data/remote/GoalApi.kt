@@ -6,6 +6,8 @@ import retrofit2.Response
 import retrofit2.http.*
 
 interface GoalApi {
+    @GET("api/v1/goals/{goalId}/assessment")
+    suspend fun getAssessment(@Path("goalId") goalId: Long): AssessmentRequest
 
     @POST("api/v1/goals")
     suspend fun createGoal(

@@ -1,6 +1,10 @@
 
 package com.lifequest.android.presentation.screens.goal
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,6 +39,12 @@ fun GoalScreen(
     var level by remember { mutableStateOf("BEGINNER") }
     var minutes by remember { mutableIntStateOf(60) }
 
+    BackHandler(enabled = showMissions) { showMissions = false }
+    LaunchedEffect(state.selectedGoal?.id, state.assessment) {
+        level = state.assessment?.currentLevel ?: "BEGINNER"
+        minutes = state.assessment?.dailyMinutes ?: 60
+    }
+
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = BluePrimary,
@@ -47,7 +57,7 @@ fun GoalScreen(
         )
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
             color = NavyBackground
         ) {
             if (showMissions) {
@@ -148,7 +158,7 @@ fun GoalScreen(
 
                         OutlinedTextField(
                             value = title,
-                            onValueChange = { title = it },
+                            onValueChange = { title = it.take(150) },
                             label = { Text("Goal title") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
@@ -170,7 +180,7 @@ fun GoalScreen(
 
                         OutlinedTextField(
                             value = description,
-                            onValueChange = { description = it },
+                            onValueChange = { description = it.take(500) },
                             label = { Text("What do you want to achieve?") },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 2
@@ -249,6 +259,7 @@ fun GoalScreen(
                             Text("Current level", color = TextMuted)
 
                             Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 listOf(
@@ -281,8 +292,8 @@ fun GoalScreen(
                                 onValueChange = {
                                     minutes = it.toInt()
                                 },
-                                valueRange = 15f..240f,
-                                steps = 14
+                                valueRange = 15f..600f,
+                                steps = 38
                             )
 
                             Button(
@@ -313,7 +324,7 @@ fun GoalScreen(
 
                             Button(
                                 onClick = { showMissions = true },
-                                enabled = !state.loading,
+                                enabled = !state.loading && state.roadmap != null,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("View Missions →")

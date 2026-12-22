@@ -31,6 +31,7 @@ fun MissionScreen(
     }
     var proofText by remember { mutableStateOf("") }
     var proofUrl by remember { mutableStateOf("") }
+    var confirmSubmission by remember { mutableStateOf(false) }
 
     LaunchedEffect(goalId) {
         viewModel.load(goalId)
@@ -109,6 +110,14 @@ fun MissionScreen(
                             "XP is awarded after mission approval.",
                             color = MissionMuted
                         )
+                        val completed = state.missions.count { it.status == "APPROVED" }
+                        Text("$completed of ${state.missions.size} missions approved", color = MissionMuted)
+                        if (state.missions.isNotEmpty()) {
+                            LinearProgressIndicator(
+                                progress = { completed.toFloat() / state.missions.size },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }
@@ -174,7 +183,7 @@ fun MissionScreen(
 
                         MissionStatus(mission.status)
 
-                        if (mission.status == "REJECTED") {
+                        if (mission.status == "REJECTED" || mission.status == "APPROVED") {
                             mission.reviewerNote?.let { note ->
                                 Text(
                                     "Reviewer feedback: $note",
@@ -247,7 +256,7 @@ fun MissionScreen(
 
                             OutlinedTextField(
                                 value = proofText,
-                                onValueChange = { proofText = it },
+                                onValueChange = { proofText = it.take(1000) },
                                 label = {
                                     Text("Your work / explanation")
                                 },
@@ -257,7 +266,7 @@ fun MissionScreen(
 
                             OutlinedTextField(
                                 value = proofUrl,
-                                onValueChange = { proofUrl = it },
+                                onValueChange = { proofUrl = it.take(500) },
                                 label = {
                                     Text("Proof link (optional)")
                                 },
@@ -266,16 +275,7 @@ fun MissionScreen(
                             )
 
                             Button(
-                                onClick = {
-                                    selectedMissionId?.let { id ->
-                                        viewModel.submitProof(
-                                            goalId,
-                                            id,
-                                            proofText,
-                                            proofUrl
-                                        )
-                                    }
-                                },
+                                onClick = { confirmSubmission = true },
                                 enabled = !state.loading &&
                                         proofText.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth()
@@ -314,6 +314,22 @@ fun MissionScreen(
                 }
             }
         }
+    }
+    if (confirmSubmission) {
+        AlertDialog(
+            onDismissRequest = { confirmSubmission = false },
+            title = { Text("Submit proof?") },
+            text = { Text("Your proof will be sent for review.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSubmission = false
+                    selectedMissionId?.let { viewModel.submitProof(goalId, it, proofText.trim(), proofUrl.trim()) }
+                }) { Text("Submit") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSubmission = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 
