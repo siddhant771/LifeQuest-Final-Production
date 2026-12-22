@@ -47,7 +47,7 @@ class GoalViewModel @Inject constructor(
         }
     }
 
-    fun createGoal(title: String, category: String, description: String) {
+    fun createGoal(title: String, category: String, description: String, onCreated: () -> Unit) {
         if (_state.value.loading || title.isBlank() || title.length > 150) return
         viewModelScope.launch {
             _state.update { it.copy(loading = true, message = null) }
@@ -57,6 +57,7 @@ class GoalViewModel @Inject constructor(
                     } catch (e: Exception) { listOf(goal) + _state.value.goals.filter { it.id != goal.id } }
                 _state.update { it.copy(goals = goals, loading = false, message = "Goal created") }
                 selectGoal(goal)
+                onCreated()
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, message = e.message ?: "Could not create goal") }
